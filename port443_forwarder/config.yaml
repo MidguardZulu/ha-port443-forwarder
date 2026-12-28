@@ -1,0 +1,15 @@
+name: Port 443 Forwarder
+version: "1.0.0"
+slug: port443_forwarder
+description: Forwards port 443 on the Pi to the Roborock Local Server (needed for the robot's camera).
+arch:
+  - aarch64
+  - amd64
+startup: services
+boot: auto
+ports:
+  443/tcp: 443
+ports_description:
+  443/tcp: Forwarded unchanged to the Roborock Local Server on port 555
+options: {}
+schema: {}
