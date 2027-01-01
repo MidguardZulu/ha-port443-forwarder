@@ -1,0 +1,25 @@
+name: IoT Firewall
+version: "1.0.0"
+slug: iot_firewall
+description: Keeps an IoT WiFi offline, lets internet time through and gives every device its own internet button.
+arch:
+  - aarch64
+  - amd64
+startup: services
+boot: auto
+init: false
+host_network: true
+privileged:
+  - NET_ADMIN
+ingress: true
+ingress_port: 8471
+panel_icon: mdi:shield-lock-outline
+panel_title: IoT Firewall
+options:
+  iot_interface: wlan0
+  iot_subnet: 192.168.99.0/24
+  allow_internet_time: true
+schema:
+  iot_interface: str
+  iot_subnet: str
+  allow_internet_time: bool

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IoT Firewall</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fg:#111;--dim:#6b6b70;--line:#e3e3e8;--off:#d6d6db;--on:#248a3d;--tmp:#b25000;--new:#0062cc}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--dim:#a1a1a8;--line:#2e2e31;--off:#48484c;--on:#30a14e;--tmp:#ff9f0a;--new:#4da3ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding:20px 16px 48px}
+main{max-width:560px;margin:auto}
+h1{font-size:26px;margin:0 0 4px}
+p{margin:0 0 18px;color:var(--dim)}
+h2{font-size:14px;font-weight:600;color:var(--dim);margin:22px 4px 8px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:14px;overflow:hidden}
+li{padding:12px 14px;display:flex;gap:12px;align-items:center}
+li+li{border-top:1px solid var(--line)}
+.who{flex:1;min-width:0}
+.name{all:unset;display:block;cursor:pointer;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 0}
+.sub{color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.sub b{font-weight:600}
+.on{color:var(--on)}.tmp{color:var(--tmp)}.new{color:var(--new)}
+button{font:inherit;color:inherit}
+.pill{border:1px solid var(--line);background:none;border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer;font-size:14px;white-space:nowrap}
+.pill.act{border-color:var(--tmp);color:var(--tmp)}
+.sw{all:unset;cursor:pointer;width:52px;height:44px;display:grid;place-items:center;flex:none}
+.sw i{width:50px;height:30px;border-radius:15px;background:var(--off);position:relative;transition:background .2s}
+.sw i:after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px #0005}
+.sw[aria-checked=true] i{background:var(--on)}
+.sw[aria-checked=true] i:after{transform:translateX(20px)}
+:focus-visible{outline:2px solid var(--new);outline-offset:2px;border-radius:6px}
+#msg{color:var(--tmp);min-height:0;margin:0}#msg:not(:empty){margin-bottom:14px}
+input{font:inherit;width:100%;min-height:40px;padding:4px 8px;border-radius:8px;border:1px solid var(--new);background:var(--bg);color:inherit}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>IoT Firewall</h1>
+<p id="intro">Geräte im IoT-WLAN haben kein Internet, außer du schaltest es hier ein.</p>
+<p id="msg" role="status"></p>
+<div id="lists"></div>
+</main><script>
+const $=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let busy=false,editing=false;
+async function api(path,body){
+  const r=await fetch("api/"+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||"HTTP "+r.status);
+  return j}
+async function act(path,body){
+  busy=true;
+  try{draw(await api(path,body));}
+  catch(e){document.getElementById("msg").textContent="Das hat nicht geklappt: "+e.message}
+  busy=false}
+function row(d){
+  const li=$("li"),who=$("div","who"),label=d.name||"Unbekanntes Gerät";
+  const n=$("button","name",label);n.title="Umbenennen";n.setAttribute("aria-label",label+" umbenennen");
+  n.onclick=()=>{editing=true;const i=$("input");i.value=d.name;i.maxLength=40;i.placeholder="Name, z. B. Küche Lampe";i.setAttribute("aria-label","Name");
+    let done=false;const end=save=>{if(done)return;done=true;editing=false;save&&i.value.trim()!==d.name?act("name",{mac:d.mac,name:i.value}):load()};
+    i.onblur=()=>end(true);i.onkeydown=e=>{if(e.key==="Enter")end(true);if(e.key==="Escape")end(false)};
+    n.replaceWith(i);i.focus()};
+  const s=$("div","sub"),m=Math.ceil(d.seconds_left/60);
+  s.append(d.allow?$("b","on","Internet an"):m?$("b","tmp",`Internet noch ${m} Min.`):$("span","","Kein Internet"));
+  s.append(` · ${d.ip}`);if(!d.name)s.append(` · ${d.mac}`);
+  who.append(n,s);li.append(who);
+  if(!d.known){const f=$("button","pill","Entfernen");f.onclick=()=>act("forget",{mac:d.mac});li.append(f)}
+  else if(!d.allow){const t=$("button","pill"+(m?" act":""),m?"Beenden":"30 Min.");
+    t.setAttribute("aria-label",m?`Internet für ${label} beenden`:`Internet für ${label} 30 Minuten erlauben`);
+    t.onclick=()=>m?act("allow",{mac:d.mac,on:false}):act("temporary",{mac:d.mac,minutes:30});li.append(t)}
+  const w=$("button","sw");w.setAttribute("role","switch");w.setAttribute("aria-checked",d.allow);
+  w.setAttribute("aria-label","Internet für "+label);w.append($("i"));
+  w.onclick=()=>act("allow",{mac:d.mac,on:!d.allow});li.append(w);
+  return li}
+function draw(j){
+  if(editing)return;
+  document.getElementById("intro").textContent="Geräte im IoT-WLAN haben kein Internet, außer du schaltest es hier ein."+(j.internet_time?" Die Uhrzeit dürfen alle abrufen.":"");
+  document.getElementById("msg").textContent=j.access_point_open?"Im Access Point ist Internet noch eingeschaltet. Schalte es dort aus, damit auch ohne diese App alles zu bleibt.":"";
+  const by=(a,b)=>a.ip.localeCompare(b.ip,"de",{numeric:true}),L=document.getElementById("lists"),out=[];
+  for(const[t,f]of[["Neu",d=>d.known&&!d.name],["Geräte",d=>d.known&&d.name],["Nicht verbunden",d=>!d.known]]){
+    const x=j.devices.filter(f).sort(by);if(!x.length)continue;
+    const u=$("ul");u.append(...x.map(row));out.push($("h2",t==="Neu"?"new":"",t),u)}
+  if(!out.length)out.push($("p","","Noch kein Gerät gesehen."));
+  const a=document.activeElement?.getAttribute?.("aria-label");L.replaceChildren(...out);
+  if(a)L.querySelector(`[aria-label="${CSS.escape(a)}"]`)?.focus()}
+async function load(){if(busy||editing)return;try{const j=await api("devices");if(!busy)draw(j)}catch(e){document.getElementById("msg").textContent="Keine Verbindung zur Firewall. Läuft die App?"}}
+load();setInterval(load,5000);
+</script></body></html>
