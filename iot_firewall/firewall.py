@@ -107,6 +107,8 @@ class Firewall:
     # ---------- rules ----------
     def chain(self):
         rules = ["-m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j ACCEPT"]
+        # Apps in containers (published ports on the Pi): Docker's own rules decide
+        rules.append(f"! -o {self.wan} -m conntrack --ctstate DNAT -j RETURN")
         rules += [f"-d {net} -j DROP" for net in PRIVATE]
         if self.ntp:
             rules.append(f"-o {self.wan} -p udp --dport 123 -j ACCEPT")

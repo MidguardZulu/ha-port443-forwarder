@@ -1,5 +1,5 @@
 name: IoT Firewall
-version: "1.0.0"
+version: "1.0.1"
 slug: iot_firewall
 description: Keeps an IoT WiFi offline, lets internet time through and gives every device its own internet button.
 arch:
